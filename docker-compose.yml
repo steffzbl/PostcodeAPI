@@ -1,0 +1,62 @@
+# PostcodeAPI: database + API (met testpagina). De lader start alleen op verzoek:
+#   docker compose run --rm lader test         klein laden (test-GeoPackage, ± 230 adressen)
+#   docker compose run --rm lader bijwerken    vol laden: download bag-light.gpkg (± 7,8 GB) als er een nieuwe stand is
+#
+# Werkt zonder kloon van de repo: de images komen van GHCR. Lukt ophalen niet, dan bouwt compose ze rechtstreeks
+# uit GitHub. Zelf bouwen uit een lokale kloon: zie docker-compose.dev.yml. Meer in README.md.
+
+name: postcodeapi
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postcode
+      POSTGRES_USER: postcode
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postcode}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_POORT:-5432}:5432"     # alleen lokaal; weghalen als niemand van buiten de containers erbij hoeft
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postcode -d postcode"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: ghcr.io/steffzbl/postcodeapi:${VERSIE:-latest}
+    build:
+      context: https://github.com/steffzbl/PostcodeAPI.git#main
+      target: api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Postgres: Host=db;Database=postcode;Username=postcode;Password=${POSTGRES_PASSWORD:-postcode}
+      Opslag__CacheMinuten: "60"
+      Opslag__MetaSeconden: "30"
+    ports:
+      - "${API_POORT:-8080}:8080"
+
+  lader:
+    image: ghcr.io/steffzbl/postcodelader:${VERSIE:-latest}
+    build:
+      context: https://github.com/steffzbl/PostcodeAPI.git#main
+      target: lader
+    profiles: ["lader"]        # niet bij 'docker compose up'; wel met 'docker compose run --rm lader …'
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Postgres: Host=db;Database=postcode;Username=postcode;Password=${POSTGRES_PASSWORD:-postcode};Command Timeout=0
+      BAG_MAP: /data
+    volumes:
+      - bagdata:/data
+
+volumes:
+  pgdata:
+  bagdata:

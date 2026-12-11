@@ -1,0 +1,16 @@
+# Aanvulling voor ontwikkelen: bouw uit de lokale map in plaats van GHCR/GitHub.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml run --rm --build lader test
+
+services:
+  api:
+    image: postcodeapi:dev
+    build:
+      context: .
+      target: api
+
+  lader:
+    image: postcodelader:dev
+    build:
+      context: .
+      target: lader

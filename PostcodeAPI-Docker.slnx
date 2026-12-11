@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PostcodeApi/PostcodeApi.csproj" />
+    <Project Path="src/PostcodeKern/PostcodeKern.csproj" />
+    <Project Path="src/PostcodeLader/PostcodeLader.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PostcodeApi.Tests/PostcodeApi.Tests.csproj" />
+  </Folder>
+</Solution>

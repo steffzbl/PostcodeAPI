@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test: adres zoeken (PostcodeAPI BAG, Docker)</title>
+<style>
+  :root {
+    --base: #070a10; --base-2: #0e131c; --contrast: #d6dee8; --muted: #7d8a9c; --line: #1f2a38;
+    --groen: #4dffa6; --amber: #ffb547; --blauw: #5cc8ff; --roze: #ff5c9a;
+    --glas: rgba(18, 26, 38, 0.55); --glas-sterk: rgba(14, 20, 30, 0.78); --glas-rand: rgba(140, 170, 210, 0.14);
+    --glas-hi: rgba(255, 255, 255, 0.06); --gloed: 0 0 18px rgba(77, 255, 166, 0.35); --radius: 16px;
+    --mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+    --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--base); }
+  body {
+    margin: 0; min-height: 100vh; font: 16px/1.55 var(--sans); color: var(--contrast);
+    background:
+      radial-gradient(900px 600px at 8% -5%, rgba(77, 255, 166, 0.10), transparent 60%),
+      radial-gradient(800px 700px at 100% 10%, rgba(92, 200, 255, 0.10), transparent 60%),
+      radial-gradient(700px 500px at 60% 110%, rgba(255, 181, 71, 0.08), transparent 60%),
+      linear-gradient(rgba(140, 170, 210, 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+      linear-gradient(90deg, rgba(140, 170, 210, 0.045) 1px, transparent 1px) 0 0 / 44px 44px,
+      var(--base);
+    background-attachment: fixed;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 9999;
+    background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px);
+    mix-blend-mode: overlay;
+  }
+  ::selection { background: var(--groen); color: var(--base); }
+  * { scrollbar-color: #2a3646 transparent; }
+
+  /* Glaspanelen met een terminal-titelbalk */
+  .glas {
+    position: relative; overflow: visible;
+    background: linear-gradient(160deg, var(--glas-hi), transparent 40%), var(--glas);
+    border: 1px solid var(--glas-rand); border-radius: var(--radius);
+    -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+    padding: 3.1rem 1.4rem 1.4rem;
+  }
+  .glas::before {
+    content: attr(data-titel); position: absolute; top: 0; left: 0; right: 0; height: 2.1rem;
+    display: flex; align-items: center; padding: 0 1rem 0 3.6rem;
+    font: 600 0.72rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+    border-bottom: 1px solid var(--glas-rand); background: rgba(255, 255, 255, 0.02); border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .glas::after {
+    content: ""; position: absolute; top: 0.78rem; left: 1rem; width: 8px; height: 8px; border-radius: 2px;
+    background: var(--groen); box-shadow: 13px 0 0 var(--amber), 26px 0 0 var(--line), var(--gloed);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glas { background: var(--glas-sterk); } }
+
+  header.glas { margin: 0.75rem auto 0; max-width: 980px; }
+  header h1 { margin: 0; font: 700 clamp(1.4rem, 3vw, 2rem)/1.2 var(--mono); text-shadow: 0 0 28px rgba(77, 255, 166, 0.18); }
+  header h1 .hl { color: var(--groen); }
+  header h1::after { content: ""; display: inline-block; width: 0.55em; height: 1.05em; margin-left: 0.25em; vertical-align: -0.15em;
+                     background: var(--groen); box-shadow: var(--gloed); animation: knipper 1.1s steps(1) infinite; }
+  .prompt { font: 0.95rem/1.4 var(--mono); color: var(--muted); margin: 0 0 0.6rem; }
+  .prompt b { color: var(--groen); font-weight: 600; }
+  header p:last-child { margin: 0.6rem 0 0; color: var(--muted); }
+  @keyframes knipper { 50% { opacity: 0; } }
+
+  main { max-width: 980px; margin: 0 auto; padding: 20px 0 40px; display: grid; gap: 20px; }
+  @media (max-width: 1020px) { main, header.glas { margin-left: 16px; margin-right: 16px; } main { padding-top: 16px; } }
+  h2 { margin: 0 0 14px; font: 600 1.1rem/1.3 var(--mono); }
+  h2::before { content: "> "; color: var(--groen); }
+  label { display: block; font: 600 0.82rem/1.3 var(--mono); color: var(--muted); margin-bottom: 6px; text-transform: lowercase; }
+  input, select {
+    width: 100%; padding: 10px 12px; font: 0.95rem var(--mono); color: var(--contrast);
+    background: rgba(5, 8, 12, 0.7); border: 1px solid var(--glas-rand); border-radius: 10px;
+  }
+  input::placeholder { color: #4d5868; }
+  input:focus, select:focus { outline: none; border-color: var(--groen); box-shadow: var(--gloed); }
+  input:disabled, select:disabled { opacity: 0.45; }
+  select option { background: var(--base-2); }
+  .rij { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+  .breed { grid-column: span 2; }
+  @media (max-width: 420px) { .breed { grid-column: auto; } }
+  .hint { font-size: 0.85rem; color: var(--muted); margin-top: 6px; min-height: 1.2em; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tabs button {
+    flex: 1; padding: 0.6rem 0.9rem; border: 1px solid var(--glas-rand); border-radius: 999px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.02); color: var(--muted); font: 0.88rem/1.2 var(--mono);
+    transition: color .2s, border-color .2s, box-shadow .2s;
+  }
+  .tabs button::before { content: "./"; opacity: 0.45; }
+  .tabs button:hover, .tabs button[aria-selected="true"] { color: var(--groen); border-color: rgba(77, 255, 166, 0.45); box-shadow: var(--gloed); }
+
+  .combo { position: relative; }
+  .lijst {
+    position: absolute; z-index: 10; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px 0; list-style: none;
+    background: rgba(10, 14, 21, 0.97); border: 1px solid var(--glas-rand); border-radius: 10px;
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.9); max-height: 320px; overflow: auto;
+  }
+  .lijst[hidden] { display: none; }
+  .lijst li { padding: 8px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
+  .lijst li[aria-selected="true"], .lijst li:hover { background: rgba(77, 255, 166, 0.08); box-shadow: inset 2px 0 0 var(--groen); }
+  .lijst .neven { color: var(--muted); font: 0.8rem/1.6 var(--mono); text-align: right; }
+  .lijst .leeg { color: var(--muted); cursor: default; }
+  mark { background: none; color: var(--groen); text-shadow: var(--gloed); padding: 0; }
+
+  .resultaat { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+  .resultaat dt { color: var(--amber); font: 0.85rem/1.6 var(--mono); text-transform: lowercase; }
+  .resultaat dd { margin: 0; }
+  .adres { font: 600 1.2rem/1.45 var(--mono); margin: 0 0 14px; color: var(--groen); text-shadow: 0 0 12px rgba(77, 255, 166, 0.25); }
+  .melding { padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255, 92, 154, 0.4); background: rgba(255, 92, 154, 0.08); color: var(--roze); font-size: 0.92rem; }
+  pre {
+    background: #05080c; color: var(--groen); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem;
+    font: 0.82rem/1.6 var(--mono); overflow: auto; max-height: 340px; margin: 10px 0 0;
+    box-shadow: inset 0 0 40px rgba(77, 255, 166, 0.05); text-shadow: 0 0 6px rgba(77, 255, 166, 0.35);
+  }
+  details summary { cursor: pointer; color: var(--blauw); font: 0.88rem var(--mono); }
+  .log { font: 0.8rem/1.7 var(--mono); color: var(--muted); max-height: 160px; overflow: auto; }
+  .log div::before { content: "$ "; color: var(--groen); opacity: 0.6; }
+  .status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 0.5em; border-radius: 50%;
+                    background: var(--groen); box-shadow: var(--gloed); vertical-align: 0.05em; }
+  .status.uit::before { background: var(--roze); box-shadow: 0 0 12px rgba(255, 92, 154, 0.5); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  @media (max-width: 600px) { body::after { display: none; } }
+</style>
+</head>
+<body>
+<header class="glas" data-titel="postcodeapi: ~ — bash">
+  <p class="prompt"><b>$</b> curl /postcode/2513AA/1</p>
+  <h1>Adres zoeken met de <span class="hl">PostcodeAPI</span></h1>
+  <p>BAG in Docker. Op postcode, of zonder postcode: plaats → straat → huisnummer. Alleen voor testen; er wordt niets opgeslagen.</p>
+  <p class="hint status" id="status">Stand opvragen…</p>
+</header>
+
+<main>
+  <section class="glas" data-titel="suggest">
+    <h2>Zoek een adres (één veld)</h2>
+    <div class="combo">
+      <label for="alles">Adres</label>
+      <input id="alles" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="alles-lijst" autocomplete="off"
+             placeholder="Bijv. binnenhof 1 den haag, 2513aa 1 of hoofdstraat 12 bergum">
+      <ul id="alles-lijst" class="lijst" role="listbox" hidden></ul>
+      <div class="hint" id="alles-hint">Typ straat, huisnummer en plaats in willekeurige volgorde, of een postcode met huisnummer.</div>
+    </div>
+  </section>
+
+  <section class="glas" data-titel="stap voor stap">
+    <h2>Of stap voor stap</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-straat" aria-selected="true" aria-controls="paneel-straat">plaats-en-straat</button>
+      <button role="tab" id="tab-postcode" aria-selected="false" aria-controls="paneel-postcode">postcode</button>
+    </div>
+
+    <div id="paneel-straat" role="tabpanel">
+      <div class="rij">
+        <div class="combo breed">
+          <label for="plaats">Plaats</label>
+          <input id="plaats" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="plaats-lijst" autocomplete="off" placeholder="Bijv. Den Haag, Bergum, Leeuwarden">
+          <ul id="plaats-lijst" class="lijst" role="listbox" hidden></ul>
+          <div class="hint" id="plaats-hint"></div>
+        </div>
+        <div class="combo breed">
+          <label for="straat">Straat</label>
+          <input id="straat" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="straat-lijst" autocomplete="off" placeholder="Kies eerst een plaats" disabled>
+          <ul id="straat-lijst" class="lijst" role="listbox" hidden></ul>
+          <div class="hint" id="straat-hint"></div>
+        </div>
+      </div>
+      <div class="rij" style="margin-top:12px">
+        <div>
+          <label for="s-nummer">Huisnummer</label>
+          <input id="s-nummer" inputmode="numeric" disabled>
+        </div>
+        <div>
+          <label for="s-toevoeging">Toevoeging</label>
+          <select id="s-toevoeging" disabled><option value="">–</option></select>
+        </div>
+      </div>
+    </div>
+
+    <div id="paneel-postcode" role="tabpanel" hidden>
+      <div class="rij">
+        <div>
+          <label for="p-postcode">Postcode</label>
+          <input id="p-postcode" placeholder="2513AA" maxlength="7" autocomplete="postal-code">
+        </div>
+        <div>
+          <label for="p-nummer">Huisnummer</label>
+          <input id="p-nummer" inputmode="numeric">
+        </div>
+        <div>
+          <label for="p-toevoeging">Toevoeging</label>
+          <select id="p-toevoeging" disabled><option value="">–</option></select>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="glas" data-titel="resultaat" aria-live="polite">
+    <h2>Gevonden adres</h2>
+    <div id="uitkomst"><p class="hint">Nog niets gezocht.</p></div>
+    <details style="margin-top:12px">
+      <summary>Antwoord van de API (JSON)</summary>
+      <pre id="json">–</pre>
+    </details>
+  </section>
+
+  <section class="glas" data-titel="log">
+    <h2>Aanroepen</h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleutelZoek = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+  // ---- De pagina test altijd de API die hem serveert (zelfde herkomst)
+  async function toonStatus() {
+    const hint = $('status');
+    try {
+      const res = await roep('/status');
+      hint.textContent = res.ok
+        ? `Geladen: ${res.data.activeTable}, ${res.data.count.toLocaleString('nl-NL')} adressen, bron ${res.data.sourceDate ?? 'onbekend'}.`
+        : 'Nog geen BAG geladen (503): draai de lader, zie README.';
+      hint.className = 'hint status' + (res.ok ? '' : ' uit');
+    } catch { hint.textContent = 'API niet bereikbaar.'; hint.className = 'hint status uit'; }
+  }
+
+  function log(tekst) {
+    const regel = document.createElement('div');
+    regel.textContent = `${new Date().toLocaleTimeString('nl-NL')}  ${tekst}`;
+    $('log').prepend(regel);
+  }
+
+  async function roep(pad, signal) {
+    const url = pad;
+    const start = performance.now();
+    const res = await fetch(url, { signal });
+    const data = await res.json().catch(() => null);
+    log(`${res.status}  ${Math.round(performance.now() - start)} ms  GET ${pad}`);
+    return { status: res.status, ok: res.ok, data };
+  }
+
+  // ---- Markeer de treffer in een naam
+  function markeer(naam, zoek) {
+    const z = sleutelZoek(zoek);
+    if (!z) return esc(naam);
+    const plat = [...naam].map(c => sleutelZoek(c) || ' ').join('');
+    const i = plat.indexOf(z);
+    return i < 0 ? esc(naam) : esc(naam.slice(0, i)) + '<mark>' + esc(naam.slice(i, i + z.length)) + '</mark>' + esc(naam.slice(i + z.length));
+  }
+
+  // ---- Herbruikbare autocomplete: invoer + lijst, toetsenbord, vertraging, afbreken van oude aanroepen
+  function autocomplete({ invoer, lijst, hint, zoek, toon, kies, minimaal = 1, standaardHint = '' }) {
+    let items = [], actief = -1, timer, controller;
+
+    function sluit() { lijst.hidden = true; invoer.setAttribute('aria-expanded', 'false'); actief = -1; }
+    function teken() {
+      lijst.innerHTML = items.length
+        ? items.map((it, i) => `<li role="option" id="${lijst.id}-${i}" aria-selected="${i === actief}" data-i="${i}">${toon(it, invoer.value)}</li>`).join('')
+        : '<li class="leeg">Niets gevonden</li>';
+      lijst.hidden = false;
+      invoer.setAttribute('aria-expanded', 'true');
+      if (actief >= 0) { invoer.setAttribute('aria-activedescendant', `${lijst.id}-${actief}`); lijst.children[actief]?.scrollIntoView({ block: 'nearest' }); }
+    }
+    function kiesItem(i) { if (items[i]) { kies(items[i]); sluit(); } }
+
+    invoer.addEventListener('input', () => {
+      clearTimeout(timer);
+      controller?.abort();
+      const tekst = invoer.value;
+      if (sleutelZoek(tekst).length < minimaal) { items = []; sluit(); hint.textContent = standaardHint; return; }
+      timer = setTimeout(async () => {
+        controller = new AbortController();
+        try {
+          const res = await zoek(tekst, controller.signal);
+          if (!res.ok) { items = []; sluit(); hint.textContent = res.data?.message || `Fout ${res.status}`; return; }
+          items = res.data; actief = items.length ? 0 : -1; hint.textContent = standaardHint;
+          teken();
+        } catch (e) {
+          if (e.name !== 'AbortError') { hint.textContent = 'API niet bereikbaar (adres of netwerk?)'; log('Fout: ' + e.message); }
+        }
+      }, 200);
+    });
+    invoer.addEventListener('keydown', e => {
+      if (lijst.hidden) return;
+      if (e.key === 'ArrowDown') { actief = Math.min(items.length - 1, actief + 1); teken(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { actief = Math.max(0, actief - 1); teken(); e.preventDefault(); }
+      else if (e.key === 'Enter') { kiesItem(actief); e.preventDefault(); }
+      else if (e.key === 'Escape') { sluit(); }
+    });
+    lijst.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (li) { kiesItem(+li.dataset.i); e.preventDefault(); } });
+    invoer.addEventListener('blur', () => setTimeout(sluit, 100));
+    return { leeg() { items = []; sluit(); } };
+  }
+
+  // ---- Uitkomst tonen
+  function toonAdres(res) {
+    $('json').textContent = res ? JSON.stringify(res.data, null, 2) : '–';
+    if (!res) { $('uitkomst').innerHTML = '<p class="hint">Nog niets gezocht.</p>'; return; }
+    if (!res.ok) {
+      $('uitkomst').innerHTML = `<div class="melding">${res.status === 404 ? 'Adres niet gevonden.' : esc(res.data?.message || 'Fout ' + res.status)}</div>`;
+      return;
+    }
+    const d = res.data;
+    const toev = d.houseNumberAddition ? ' ' + d.houseNumberAddition : '';
+    const rijen = [
+      ['Straat', d.street], ['Huisnummer', d.houseNumber + toev], ['Postcode', d.postcode],
+      ['Plaats', d.city + (d.cityAlternative ? ` (ook: ${d.cityAlternative})` : '')],
+      ['Gemeente', d.municipality],
+      ['Provincie', d.province + (d.provinceAlternative ? ` (ook: ${d.provinceAlternative})` : '')],
+      ['Soort', [d.addressType, (d.purposes || []).join(', '), d.surfaceArea ? d.surfaceArea + ' m²' : ''].filter(Boolean).join(' · ')],
+    ];
+    const waarschuwing = d.houseNumberAddition === null && (d.houseNumberAdditions || []).length
+      ? `<div class="melding" style="margin-bottom:12px">Kies een toevoeging: ${d.houseNumberAdditions.map(t => esc(t || '(geen)')).join(', ')}</div>` : '';
+    $('uitkomst').innerHTML = waarschuwing +
+      `<p class="adres">${esc(d.street)} ${esc(d.houseNumber + toev)}<br>${esc(d.postcode.slice(0, 4))} ${esc(d.postcode.slice(4))}  ${esc(d.city)}</p>` +
+      `<dl class="resultaat">${rijen.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v || '–')}</dd>`).join('')}</dl>`;
+  }
+
+  function vulToevoegingen(select, lijst, gekozen) {
+    const opties = (lijst || []);
+    select.innerHTML = opties.length > 1 || (opties.length === 1 && opties[0] !== '')
+      ? opties.map(t => `<option value="${esc(t)}"${t === gekozen ? ' selected' : ''}>${esc(t || '(geen)')}</option>`).join('')
+      : '<option value="">–</option>';
+    select.disabled = select.options.length <= 1;
+  }
+
+  // ---- Tabs
+  for (const [tab, paneel] of [['tab-straat', 'paneel-straat'], ['tab-postcode', 'paneel-postcode']]) {
+    $(tab).addEventListener('click', () => {
+      for (const t of ['tab-straat', 'tab-postcode']) $(t).setAttribute('aria-selected', String(t === tab));
+      $('paneel-straat').hidden = paneel !== 'paneel-straat';
+      $('paneel-postcode').hidden = paneel !== 'paneel-postcode';
+      toonAdres(null);
+    });
+  }
+
+  // ---- Eén zoekveld
+  const soortTekst = { address: 'adres', street: 'straat', city: 'plaats' };
+  const alles = $('alles');
+  function zetCursor(pos) { alles.focus(); alles.setSelectionRange(pos, pos); }
+  autocomplete({
+    invoer: alles, lijst: $('alles-lijst'), hint: $('alles-hint'), minimaal: 2, standaardHint: $('alles-hint').textContent,
+    zoek: (q, signal) => roep(`/suggest?q=${encodeURIComponent(q)}&limit=10`, signal),
+    toon: (s, q) => `<span>${markeer(s.label, q.replace(/[0-9]+/g, '').trim().split(/\s+/).sort((a, b) => b.length - a.length)[0] || '')}</span>` +
+                    `<span class="neven">${soortTekst[s.type] || s.type}${s.type !== 'city' && s.province ? ' · ' + esc(s.province) : ''}</span>`,
+    kies: async s => {
+      if (s.type === 'address') {
+        alles.value = s.label;
+        const pad = `/postcode/${s.postcode}/${s.houseNumber}${s.houseNumberAddition ? '/' + encodeURIComponent(s.houseNumberAddition) : ''}`;
+        const res = await roep(pad);
+        toonAdres(res);
+        if (res.ok && res.data.houseNumberAddition === null && (res.data.houseNumberAdditions || []).length)
+          $('alles-hint').textContent = 'Typ een toevoeging achter het huisnummer, bijv. ' + res.data.houseNumberAdditions.filter(Boolean).slice(0, 3).join(', ');
+      } else if (s.type === 'street' && s.postcode) {
+        alles.value = s.postcode + ' ';
+        zetCursor(alles.value.length);
+        $('alles-hint').textContent = `${s.street}, ${s.city}: typ nog het huisnummer.`;
+      } else if (s.type === 'street') {
+        alles.value = `${s.street}  ${s.city}`;
+        zetCursor(s.street.length + 1);
+        $('alles-hint').textContent = `Typ het huisnummer achter ${s.street}.`;
+      } else {
+        alles.value = s.city + ' ';
+        zetCursor(alles.value.length);
+        $('alles-hint').textContent = `Typ nu de straat in ${s.city}.`;
+      }
+    },
+  });
+
+  // ---- Plaats → straat → huisnummer
+  let plaats = null, straat = null;
+
+  autocomplete({
+    invoer: $('plaats'), lijst: $('plaats-lijst'), hint: $('plaats-hint'), minimaal: 2,
+    zoek: (q, signal) => roep(`/places?q=${encodeURIComponent(q)}&limit=10`, signal),
+    toon: (p, q) => `<span>${markeer(p.city, q)}${p.cityAlternative ? ` <span class="neven">(${markeer(p.cityAlternative, q)})</span>` : ''}</span>` +
+                    `<span class="neven">${esc(p.municipality || '')}, ${esc(p.province || '')}</span>`,
+    kies: p => {
+      plaats = p; straat = null;
+      $('plaats').value = p.city;
+      $('plaats-hint').textContent = `Gemeente ${p.municipality}, ${p.province} · code ${p.cityCode}`;
+      $('straat').disabled = false; $('straat').value = ''; $('straat').placeholder = 'Begin met typen, bijv. Binnenhof'; $('straat').focus();
+      $('s-nummer').disabled = true; $('s-nummer').value = '';
+      vulToevoegingen($('s-toevoeging'), []);
+      toonAdres(null);
+    },
+  });
+  $('plaats').addEventListener('input', () => { if (plaats && $('plaats').value !== plaats.city) { plaats = null; $('straat').disabled = true; } });
+
+  autocomplete({
+    invoer: $('straat'), lijst: $('straat-lijst'), hint: $('straat-hint'), minimaal: 1,
+    zoek: (q, signal) => roep(`/streets?cityCode=${plaats.cityCode}&q=${encodeURIComponent(q)}&limit=10`, signal),
+    toon: (s, q) => `<span>${markeer(s.street, q)}</span>`,
+    kies: s => {
+      straat = s;
+      $('straat').value = s.street;
+      $('s-nummer').disabled = false; $('s-nummer').focus();
+      toonAdres(null);
+    },
+  });
+
+  let adresTimer;
+  async function zoekOpStraat(toevoeging) {
+    const nr = $('s-nummer').value.trim();
+    if (!plaats || !straat || !/^[1-9][0-9]{0,4}$/.test(nr)) return;
+    const q = new URLSearchParams({ cityCode: plaats.cityCode, street: straat.street, houseNumber: nr });
+    if (toevoeging) q.set('houseNumberAddition', toevoeging);
+    const res = await roep('/address?' + q);
+    toonAdres(res);
+    if (res.ok) vulToevoegingen($('s-toevoeging'), res.data.houseNumberAdditions, res.data.houseNumberAddition ?? toevoeging);
+    else vulToevoegingen($('s-toevoeging'), []);
+  }
+  $('s-nummer').addEventListener('input', () => { clearTimeout(adresTimer); adresTimer = setTimeout(() => zoekOpStraat(''), 300); });
+  $('s-toevoeging').addEventListener('change', () => zoekOpStraat($('s-toevoeging').value));
+
+  // ---- Postcode + huisnummer
+  let pcTimer;
+  async function zoekOpPostcode(toevoeging) {
+    const pc = $('p-postcode').value.replace(/\s+/g, '').toUpperCase();
+    const nr = $('p-nummer').value.trim();
+    if (!/^[1-9][0-9]{3}[A-Z]{2}$/.test(pc) || !/^[1-9][0-9]{0,4}$/.test(nr)) return;
+    const res = await roep(`/postcode/${pc}/${nr}${toevoeging ? '/' + encodeURIComponent(toevoeging) : ''}`);
+    toonAdres(res);
+    if (res.ok) vulToevoegingen($('p-toevoeging'), res.data.houseNumberAdditions, res.data.houseNumberAddition ?? toevoeging);
+    else vulToevoegingen($('p-toevoeging'), []);
+  }
+  for (const id of ['p-postcode', 'p-nummer'])
+    $(id).addEventListener('input', () => { clearTimeout(pcTimer); pcTimer = setTimeout(() => zoekOpPostcode(''), 300); });
+  $('p-toevoeging').addEventListener('change', () => zoekOpPostcode($('p-toevoeging').value));
+
+  toonStatus();
+})();
+</script>
+</body>
+</html>

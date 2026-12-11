@@ -1,0 +1,22 @@
+# Build
+bin/
+obj/
+.vs/
+*.user
+
+# BAG-bestanden (groot, worden door de lader gedownload)
+*.gpkg
+*.gpkg.part
+data/
+
+# Lokale instellingen
+.env
+
+# Tijdelijke bestanden
+~$*
+*.tmp
+.claude/settings.local.json
+
+# Lokale OMV-opzet (eigen IP op NewLan2), niet in git
+docker-compose.omv.yml
+.env.omv.example
