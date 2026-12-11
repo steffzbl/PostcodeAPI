@@ -156,8 +156,16 @@
          <div class="sleutel-nieuw"><div class="code" id="k-nieuw">${esc(r.sleutel)}</div>
          <button class="knop" type="button" id="k-kopieer">kopieer</button></div>`;
       $('k-kopieer').addEventListener('click', async () => {
-        await navigator.clipboard.writeText(r.sleutel).catch(() => {});
-        $('k-kopieer').textContent = 'gekopieerd';
+        try {
+          await navigator.clipboard.writeText(r.sleutel);           // alleen over https of localhost
+          $('k-kopieer').textContent = 'gekopieerd';
+        } catch {
+          const bereik = document.createRange();
+          bereik.selectNodeContents($('k-nieuw'));
+          getSelection().removeAllRanges();
+          getSelection().addRange(bereik);
+          $('k-kopieer').textContent = 'geselecteerd: Ctrl+C';
+        }
       });
       await Promise.all([laadSleutels(), laadLogboek()]);
     } catch (err) { melding('k-uitkomst', err.message); }

@@ -89,10 +89,13 @@ public static class Beveiliging
         h.XFrameOptions = "DENY";
         h["Referrer-Policy"] = "no-referrer";
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
-        h["Cross-Origin-Opener-Policy"] = "same-origin";
         h["Cross-Origin-Resource-Policy"] = "same-origin";
         h.CacheControl = "no-store";
-        if (http.Request.IsHttps) h.StrictTransportSecurity = "max-age=31536000";
+        if (http.Request.IsHttps)
+        {
+            h.StrictTransportSecurity = "max-age=31536000";
+            h["Cross-Origin-Opener-Policy"] = "same-origin";     // browsers negeren deze header over http
+        }
         await next(http);
     });
 }
