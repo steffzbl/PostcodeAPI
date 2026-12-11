@@ -17,8 +17,16 @@ public sealed class BeveiligingOptions
     /// <summary>Na zoveel mislukte inlogpogingen op een naam wordt die naam tijdelijk geblokkeerd.</summary>
     public int InlogPogingen { get; set; } = 5;
     public int BlokkeerMinuten { get; set; } = 15;
-    /// <summary>Cookie alleen over https versturen (zet aan als de API achter een https-proxy staat).</summary>
+    /// <summary>
+    /// Alleen https: de cookie gaat alleen over https, en aanvragen over gewoon http worden geweigerd (behalve /gezond
+    /// voor de healthcheck). Zet aan als de API achter een https-proxy staat.
+    /// </summary>
     public bool AlleenHttps { get; set; }
+    /// <summary>
+    /// IP-adressen van vertrouwde reverse proxy's (komma-gescheiden, bijv. 192.168.4.2). Alleen van hen worden
+    /// X-Forwarded-For en X-Forwarded-Proto overgenomen, zodat het echte IP-adres en https bekend zijn.
+    /// </summary>
+    public string? Proxies { get; set; }
 }
 
 /// <summary>Eenmalige instelcode zolang er nog geen gebruiker is (staat alleen in het containerlog).</summary>

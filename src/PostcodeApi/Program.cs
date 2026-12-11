@@ -11,12 +11,12 @@
 using Npgsql;
 using PostcodeApi;
 
-// Docker-healthcheck (het aspnet-image heeft geen curl): leeft de webserver? /status kan 503 geven zolang er niets geladen is.
+// Docker-healthcheck (het aspnet-image heeft geen curl): leeft de webserver? /gezond werkt ook zonder login en zonder https.
 if (args.Contains("--healthcheck"))
 {
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
     var poort = (Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS") ?? "8080").Split(';', ',')[0];
-    try { Environment.Exit((await http.GetAsync($"http://localhost:{poort}/")).IsSuccessStatusCode ? 0 : 1); }
+    try { Environment.Exit((await http.GetAsync($"http://localhost:{poort}/gezond")).IsSuccessStatusCode ? 0 : 1); }
     catch { Environment.Exit(1); }
 }
 

@@ -4,7 +4,9 @@ Adres bij postcode en huisnummer, en zoeken zonder postcode, uit een **eigen kop
 open data, CC0). Een ASP.NET-API met PostgreSQL, een lader die de BAG maandelijks bijwerkt, een testpagina en een
 beheerpagina. Andere systemen roepen de API alleen aan met een **API-sleutel**; de testpagina werkt na **inloggen**.
 
-> Zet hem op internet alleen achter https (bijv. een reverse proxy) en zet dan `Beveiliging__AlleenHttps=true`.
+> Zet hem achter een https-proxy (bijv. Nginx Proxy Manager) met `Beveiliging__AlleenHttps=true` en
+> `Beveiliging__Proxies=<IP van de proxy>`: dan gaan wachtwoorden en sleutels nooit onversleuteld over het netwerk,
+> en ziet de API het echte IP-adres van de bezoeker (voor limieten, IP-beperkingen en het logboek).
 
 ## Snel starten (alleen compose, zonder git)
 
@@ -98,7 +100,8 @@ Instellingen (omgevingsvariabelen, alle optioneel):
 | `Beveiliging__SleutelPerMinuut` | `600` | standaardmaximum per API-sleutel |
 | `Beveiliging__SessiePerMinuut` | `300` | maximum voor de testpagina per gebruiker |
 | `Beveiliging__InlogPogingen` / `Beveiliging__BlokkeerMinuten` | `5` / `15` | inlogblokkade per naam |
-| `Beveiliging__AlleenHttps` | `false` | cookie alleen over https (zet aan achter een https-proxy) |
+| `Beveiliging__AlleenHttps` | `false` | alleen https: cookie `Secure`, gewone http geweigerd (`403`, behalve `/gezond`) |
+| `Beveiliging__Proxies` | – | IP-adres(sen) van de reverse proxy; alleen daarvan gelden `X-Forwarded-For`/`-Proto` |
 | `Updates__Aan` / `Updates__Uren` | `true` / `6` | updatecontrole (GitHub en PDOK) |
 | `Updates__Repo` / `Updates__Branch` | `steffzbl/PostcodeAPI` / `main` | waar de nieuwste versie staat |
 

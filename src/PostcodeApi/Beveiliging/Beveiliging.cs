@@ -79,6 +79,30 @@ public static class Beveiliging
         return Api.Json(429, new Melding("Too many requests"));
     }
 
+    /// <summary>De vertrouwde proxy's uit de instelling (ongeldige adressen geven een fout bij de start).</summary>
+    public static List<System.Net.IPAddress> Proxies(string? lijst) =>
+        string.IsNullOrWhiteSpace(lijst) ? []
+        : lijst.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => System.Net.IPAddress.TryParse(d, out var ip) ? ip
+                : throw new InvalidOperationException($"Beveiliging__Proxies: ongeldig IP-adres '{d}'."))
+            .ToList();
+
+    /// <summary>
+    /// Alleen https (na de proxy-headers): gewone http wordt geweigerd, zodat wachtwoorden, cookies en API-sleutels
+    /// nooit onversleuteld over het netwerk gaan. /gezond blijft open voor de Docker-healthcheck.
+    /// </summary>
+    public static IApplicationBuilder UseAlleenHttps(this IApplicationBuilder app) => app.Use(async (http, next) =>
+    {
+        if (http.Request.IsHttps || http.Request.Path.Equals("/gezond", StringComparison.OrdinalIgnoreCase))
+        {
+            await next(http);
+            return;
+        }
+        http.Response.StatusCode = 403;
+        http.Response.Headers.CacheControl = "no-store";
+        await http.Response.WriteAsJsonAsync(new Melding("Use https"), JsonOpties.Standaard);
+    });
+
     /// <summary>Beveiligingsheaders op elk antwoord. De pagina's laden geen scripts of stijlen van buiten en geen inline code.</summary>
     public static IApplicationBuilder UseBeveiligingsHeaders(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {

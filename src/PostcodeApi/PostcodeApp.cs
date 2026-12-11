@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 namespace PostcodeApi;
@@ -40,8 +41,22 @@ public static class PostcodeApp
         });
         vervang?.Invoke(s);
 
+        var beveiliging = builder.Configuration.GetSection(BeveiligingOptions.Sectie).Get<BeveiligingOptions>() ?? new();
+        var proxies = Beveiliging.Proxies(beveiliging.Proxies);
+        s.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            o.ForwardLimit = 1;
+            o.KnownProxies.Clear();
+            o.KnownIPNetworks.Clear();
+            foreach (var ip in proxies) o.KnownProxies.Add(ip);
+        });
+
         var app = builder.Build();
 
+        if (proxies.Count > 0) app.UseForwardedHeaders();
+        app.MapGet("/gezond", () => Results.Text("ok"));               // healthcheck: altijd bereikbaar, verraadt niets
+        if (beveiliging.AlleenHttps) app.UseAlleenHttps();
         app.UseBeveiligingsHeaders();
         app.UseDefaultFiles();
         app.UseStaticFiles();
