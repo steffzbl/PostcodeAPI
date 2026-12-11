@@ -1,11 +1,10 @@
 # PostcodeAPI – eigen BAG-database in Docker
 
 Adres bij postcode en huisnummer, en zoeken zonder postcode, uit een **eigen kopie van de BAG** (Kadaster via PDOK,
-open data, CC0). Een ASP.NET-API met PostgreSQL, een lader die de BAG maandelijks bijwerkt, en een testpagina.
-**Zonder beveiliging** (geen keys, CORS open).
+open data, CC0). Een ASP.NET-API met PostgreSQL, een lader die de BAG maandelijks bijwerkt, een testpagina en een
+beheerpagina. Andere systemen roepen de API alleen aan met een **API-sleutel**; de testpagina werkt na **inloggen**.
 
-> **Niet zomaar op internet zetten.** Er zit geen authenticatie en geen rate-limit op. Gebruik hem op een intern netwerk
-> of zet er zelf een proxy met beveiliging voor.
+> Zet hem op internet alleen achter https (bijv. een reverse proxy) en zet dan `Beveiliging__AlleenHttps=true`.
 
 ## Snel starten (alleen compose, zonder git)
 
@@ -27,8 +26,15 @@ Bijwerken naar de nieuwste versie:
 docker compose pull && docker compose up -d
 ```
 
-Open daarna **http://localhost:8080**: de testpagina (zoeken op postcode, stap voor stap en via één zoekveld). Die test
-altijd de API die hem serveert. Zolang er niets geladen is, geeft de API `503 {"message":"Service unavailable"}`.
+Open daarna **http://localhost:8080/beheer** en maak de eerste beheerder aan. Daarvoor heb je de **instelcode** nodig
+die de API bij de start in zijn log zet (geldig tot de volgende herstart):
+
+```bash
+docker compose logs api | grep -i instelcode
+```
+
+Daarna kom je via **http://localhost:8080** op de testpagina (zoeken op postcode, stap voor stap en via één zoekveld).
+Die test altijd de API die hem serveert. Zolang er niets geladen is, geeft de API `503 {"message":"Service unavailable"}`.
 
 Echte gegevens laden (± 9,6 miljoen adressen):
 
@@ -47,6 +53,62 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
 Dan bouwt compose uit de lokale map in plaats van uit GitHub; de build draait ook alle tests.
+
+## Beveiliging en beheer
+
+**Wie mag de API aanroepen**
+
+- **Andere systemen**: alleen met een API-sleutel in de header `X-Api-Key: pc_…` (of `Authorization: Bearer pc_…`).
+  Een sleutel in de URL wordt geweigerd (`400`), zodat hij niet in logs belandt. Zonder of met een ongeldige,
+  ingetrokken of verlopen sleutel: `401`.
+- **De testpagina**: als ingelogde gebruiker. De sessiecookie is `HttpOnly` en `SameSite=Strict` en werkt alleen
+  vanaf dezelfde herkomst. Een gebruiker kan dus wel de pagina gebruiken, maar een ander systeem kan niet zomaar
+  meeliften.
+- **Geen CORS**: scripts op andere websites krijgen de antwoorden niet te zien.
+
+**Beheerpagina (`/beheer`)**, alleen voor de rol *beheerder*:
+
+- **API-sleutels** aanmaken, intrekken en verwijderen. Per sleutel kun je een verloopdatum, toegestane IP-adressen
+  of blokken (`192.168.4.20, 10.0.0.0/24`) en een eigen maximum per minuut instellen. De sleutel is alleen bij het
+  aanmaken te zien; de database bewaart alleen een SHA-256-hash. Gebruik (aantal en laatst gebruikt) wordt bijgehouden.
+- **Gebruikers** met de rol *beheerder* of *gebruiker* (alleen de testpagina). Wachtwoorden: minstens 12 tekens,
+  opgeslagen met PBKDF2-SHA256 (600.000 iteraties). Een nieuw wachtwoord beëindigt de sessies van die gebruiker.
+  De laatste beheerder kan niet worden verwijderd.
+- **Logboek**: inloggen, mislukte pogingen, instelcode en alle wijzigingen, met IP-adres.
+- **Updates**: meldt of er een nieuwere softwareversie is (laatste commit op GitHub tegenover de commit waaruit de
+  draaiende image gebouwd is) en of PDOK een nieuwere BAG-stand heeft dan de geladen stand. Elke 6 uur en met de
+  knop *Nu controleren*. De API werkt zelf niets bij (hij heeft geen toegang tot Docker); de pagina noemt de opdracht.
+
+**Verder**
+
+- Rate-limits: per API-sleutel (standaard 600 per minuut), per ingelogde gebruiker (300 per minuut), inloggen
+  (20 per minuut per IP-adres, en na 5 mislukte pogingen 15 minuten blokkade van die naam) en geweigerde aanvragen
+  (30 per minuut per IP-adres). Daarboven `429` met `Retry-After`.
+- Wijzigingen in het beheer vereisen de header `X-Beheer: 1` en dezelfde herkomst (tegen CSRF).
+- Strikte beveiligingsheaders: Content-Security-Policy zonder inline scripts, `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy: no-referrer`, `Cache-Control: no-store`; geen `Server`-header; aanvragen hooguit 64 KB.
+- De beheergegevens staan in de tabellen `beheer_gebruikers`, `beheer_sessies`, `api_sleutels` en `beheer_log` in
+  schema `public`. De lader raakt alleen de `bag_`-schema's.
+
+Instellingen (omgevingsvariabelen, alle optioneel):
+
+| Variabele | Standaard | |
+|---|---|---|
+| `Beveiliging__SessieUren` | `8` | hoe lang een inlogsessie geldig is |
+| `Beveiliging__SleutelPerMinuut` | `600` | standaardmaximum per API-sleutel |
+| `Beveiliging__SessiePerMinuut` | `300` | maximum voor de testpagina per gebruiker |
+| `Beveiliging__InlogPogingen` / `Beveiliging__BlokkeerMinuten` | `5` / `15` | inlogblokkade per naam |
+| `Beveiliging__AlleenHttps` | `false` | cookie alleen over https (zet aan achter een https-proxy) |
+| `Updates__Aan` / `Updates__Uren` | `true` / `6` | updatecontrole (GitHub en PDOK) |
+| `Updates__Repo` / `Updates__Branch` | `steffzbl/PostcodeAPI` / `main` | waar de nieuwste versie staat |
+
+Wachtwoord vergeten en geen andere beheerder? Verwijder de gebruikers in de database; bij de volgende start verschijnt
+een nieuwe instelcode in het log:
+
+```bash
+docker compose exec db psql -U postcode -d postcode -c "DELETE FROM public.beheer_gebruikers"
+docker compose restart api
+```
 
 ## Laden
 
@@ -124,7 +186,7 @@ ook: `UPDATE public.meta SET actief = '<vorige>', vorige = '<huidige>' WHERE id 
 
 ## API
 
-Basisadres: `http://localhost:8080`. Geen key nodig; CORS staat open voor elke herkomst.
+Basisadres: `http://localhost:8080`. Elke aanroep met de header `X-Api-Key` (zie [Beveiliging en beheer](#beveiliging-en-beheer)).
 
 | | |
 |---|---|
@@ -135,7 +197,8 @@ Basisadres: `http://localhost:8080`. Geen key nodig; CORS staat open voor elke h
 | `GET /address?cityCode=1245&street=Binnenhof&houseNumber=1[&houseNumberAddition=A]` | adres via plaats en straat |
 | `GET /suggest?q=binnenhof 1 den haag&limit=10` | één zoekveld |
 | `GET /status` | geladen stand: `{activeTable, sourceDate, count, loadedAt}` |
-| `GET /` | testpagina |
+| `GET /` | testpagina (na inloggen) |
+| `GET /beheer` | beheerpagina |
 
 ```json
 {
@@ -185,11 +248,15 @@ Regels:
 Voorbeelden:
 
 ```powershell
-curl.exe http://localhost:8080/postcode/2513AA/1
-curl.exe http://localhost:8080/postcode/2513AA/1/a
-curl.exe "http://localhost:8080/places?q=bergum"
-curl.exe "http://localhost:8080/suggest?q=binnenhof%201%20den%20haag"
-curl.exe http://localhost:8080/status
+$h = @{ 'X-Api-Key' = 'pc_…' }
+Invoke-RestMethod http://localhost:8080/postcode/2513AA/1 -Headers $h
+Invoke-RestMethod http://localhost:8080/postcode/2513AA/1/a -Headers $h
+Invoke-RestMethod "http://localhost:8080/places?q=bergum" -Headers $h
+Invoke-RestMethod "http://localhost:8080/suggest?q=binnenhof 1 den haag" -Headers $h
+```
+
+```bash
+curl -H "X-Api-Key: pc_…" http://localhost:8080/status
 ```
 
 (In de testgegevens heeft `'s-Gravenhage` woonplaatscode `1245`; in de echte BAG zoek je de code op met `/places`.)
@@ -197,7 +264,7 @@ curl.exe http://localhost:8080/status
 ## Opbouw
 
 ```
-browser / afnemer ──► api (ASP.NET, :8080, testpagina op /) ──► db (PostgreSQL 17, volume pgdata)
+afnemer (X-Api-Key) / browser (login) ──► api (ASP.NET, :8080, testpagina op /, beheer op /beheer) ──► db (PostgreSQL 17)
                                                                    ▲
            lader (op verzoek) ── bag-light.gpkg (PDOK, volume bagdata) + PDOK Locatieserver (provincies)
 ```
@@ -205,7 +272,8 @@ browser / afnemer ──► api (ASP.NET, :8080, testpagina op /) ──► db (
 | Map | Inhoud |
 |---|---|
 | `src/PostcodeKern` | Gedeeld: sleutels/normalisatie, adresmodel, roepnamen, zoeksleutels en huisnummerreeksen |
-| `src/PostcodeApi` | ASP.NET minimal API + `PgAdresBron` (PostgreSQL) + `wwwroot/index.html` (testpagina) |
+| `src/PostcodeApi` | ASP.NET minimal API (`PostcodeApp.cs`) + `PgAdresBron` (PostgreSQL) + `wwwroot` (testpagina en beheer) |
+| `src/PostcodeApi/Beveiliging` | API-sleutels, sessies, wachtwoorden, rate-limits, headers, beheer-API, updatecontrole |
 | `src/PostcodeLader` | Console-app: downloaden, GeoPackage lezen, laden met `COPY`, test-GeoPackage, terugdraaien |
 | `tests/PostcodeApi.Tests` | Unit tests en een eind-tot-eind-test (test-GeoPackage → lader → API), optioneel tegen PostgreSQL |
 | `Dockerfile` | Bouwt en test; targets `api` en `lader` |
@@ -242,6 +310,10 @@ dotnet test PostcodeAPI-Docker.slnx
   $env:POSTGRES_TEST = "Host=localhost;Username=postcode;Password=postcode;Database=postcode"
   dotnet test PostcodeAPI-Docker.slnx
   ```
+
+- Beveiliging: wachtwoord-hashes, sleutels, IP-lijsten, en een HTTP-test die de echte app start (Kestrel op een vrije
+  poort, beheergegevens in het geheugen): zonder sleutel `401`, sleutel in URL `400`, IP-beperking `403`, maximum per
+  minuut `429`, intrekken werkt direct, instelcode, rollen, inlogblokkade, CSRF-controle, beveiligingsheaders en geen CORS.
 
 `docker compose build` draait de tests ook; faalt er een, dan wordt er geen image gemaakt.
 

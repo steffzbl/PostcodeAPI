@@ -16,6 +16,10 @@ RUN dotnet publish src/PostcodeApi/PostcodeApi.csproj -c Release --no-restore -o
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS api
 WORKDIR /app
 COPY --from=build /out/api .
+# Commit en bouwtijd, voor de updatecontrole op de beheerpagina (GitHub Actions vult ze in)
+ARG VERSIE=onbekend
+ARG GEBOUWD=
+ENV POSTCODEAPI_VERSIE=$VERSIE POSTCODEAPI_GEBOUWD=$GEBOUWD
 # Poort instelbaar met ASPNETCORE_HTTP_PORTS
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080

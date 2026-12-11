@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- De HTTP-tests starten de echte app (geen extra pakketten nodig) -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\PostcodeApi\PostcodeApi.csproj" />
     <ProjectReference Include="..\..\src\PostcodeLader\PostcodeLader.csproj" />
   </ItemGroup>

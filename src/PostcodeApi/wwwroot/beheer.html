@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Beheer – PostcodeAPI</title>
+<link rel="stylesheet" href="/stijl.css">
+<script src="/beheer.js" defer></script>
+</head>
+<body>
+<header class="glas" data-titel="postcodeapi: ~/beheer — bash">
+  <nav class="kopnav" aria-label="Account" id="kopnav" hidden>
+    <span class="wie" id="wie"></span>
+    <a href="/">testpagina</a>
+    <button type="button" id="uitloggen">uitloggen</button>
+  </nav>
+  <p class="prompt"><b>$</b> sudo postcodeapi beheer</p>
+  <h1>Beheer van de <span class="hl">PostcodeAPI</span></h1>
+  <p class="kop-tekst" id="kop-tekst">API-sleutels, gebruikers, logboek en updates.</p>
+</header>
+
+<main>
+  <!-- Eerste keer: beheerder aanmaken met de instelcode uit het containerlog -->
+  <section class="glas smal" data-titel="instellen" id="paneel-instellen" hidden>
+    <h2>Eerste beheerder</h2>
+    <p class="klein">Er is nog geen gebruiker. De instelcode staat in het log van de API-container
+      (<code>docker logs postcodeapi-api-1</code>) en is geldig tot de volgende herstart.</p>
+    <form id="form-instellen" autocomplete="off">
+      <label for="i-code">Instelcode</label>
+      <input id="i-code" required autocomplete="one-time-code" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX">
+      <label for="i-naam" class="ruimte-boven">Naam</label>
+      <input id="i-naam" required autocomplete="username" spellcheck="false">
+      <label for="i-wachtwoord" class="ruimte-boven">Wachtwoord (minstens 12 tekens)</label>
+      <input id="i-wachtwoord" type="password" required minlength="12" autocomplete="new-password">
+      <div id="i-fout" class="ruimte-boven"></div>
+      <p class="ruimte-boven"><button class="knop" type="submit">Beheerder aanmaken</button></p>
+    </form>
+  </section>
+
+  <!-- Inloggen -->
+  <section class="glas smal" data-titel="login" id="paneel-inloggen" hidden>
+    <h2>Inloggen</h2>
+    <form id="form-inloggen">
+      <label for="l-naam">Naam</label>
+      <input id="l-naam" required autocomplete="username" spellcheck="false">
+      <label for="l-wachtwoord" class="ruimte-boven">Wachtwoord</label>
+      <input id="l-wachtwoord" type="password" required autocomplete="current-password">
+      <div id="l-fout" class="ruimte-boven"></div>
+      <p class="ruimte-boven"><button class="knop" type="submit">Inloggen</button></p>
+    </form>
+  </section>
+
+  <!-- Updates -->
+  <section class="glas" data-titel="updates" id="paneel-updates" hidden>
+    <h2>Updates</h2>
+    <div class="updates" id="updates"><p class="hint">Nog niet gecontroleerd.</p></div>
+    <p class="ruimte-boven"><button class="knop stil" type="button" id="updates-nu">Nu controleren</button>
+      <span class="klein" id="updates-tijd"></span></p>
+  </section>
+
+  <!-- API-sleutels -->
+  <section class="glas" data-titel="api-sleutels" id="paneel-sleutels" hidden>
+    <h2>API-sleutels</h2>
+    <p class="klein">Andere systemen roepen de API aan met de header <code>X-Api-Key: pc_…</code>. Een sleutel is alleen
+      bij het aanmaken te zien; daarna staat alleen een hash in de database.</p>
+    <form id="form-sleutel" autocomplete="off">
+      <div class="rij">
+        <div class="breed">
+          <label for="k-naam">Naam (systeem of afnemer)</label>
+          <input id="k-naam" required maxlength="80" placeholder="Bijv. website-aanmeldformulier">
+        </div>
+        <div>
+          <label for="k-verloopt">Verloopt op (optioneel)</label>
+          <input id="k-verloopt" type="date">
+        </div>
+        <div>
+          <label for="k-perminuut">Max. per minuut</label>
+          <input id="k-perminuut" type="number" min="1" max="100000" placeholder="standaard">
+        </div>
+      </div>
+      <div class="rij ruimte-boven">
+        <div class="breed">
+          <label for="k-ips">Alleen vanaf deze IP-adressen (optioneel)</label>
+          <input id="k-ips" spellcheck="false" placeholder="Bijv. 192.168.4.20, 10.0.0.0/24 — leeg = vanaf elk adres">
+        </div>
+        <div><button class="knop" type="submit">Sleutel aanmaken</button></div>
+      </div>
+    </form>
+    <div id="k-uitkomst"></div>
+    <div class="tabel-wrap"><table>
+      <thead><tr><th>naam</th><th>begin</th><th>status</th><th>beperkingen</th><th>gebruik</th><th>aangemaakt</th><th></th></tr></thead>
+      <tbody id="sleutels"></tbody>
+    </table></div>
+    <details class="ruimte-boven">
+      <summary>Voorbeeld van een aanroep</summary>
+      <pre id="voorbeeld"></pre>
+    </details>
+  </section>
+
+  <!-- Gebruikers -->
+  <section class="glas" data-titel="gebruikers" id="paneel-gebruikers" hidden>
+    <h2>Gebruikers</h2>
+    <p class="klein">Een <b>gebruiker</b> mag alleen de testpagina gebruiken; een <b>beheerder</b> ook deze pagina.</p>
+    <form id="form-gebruiker" autocomplete="off">
+      <div class="rij">
+        <div>
+          <label for="g-naam">Naam</label>
+          <input id="g-naam" required spellcheck="false" autocomplete="off">
+        </div>
+        <div>
+          <label for="g-rol">Rol</label>
+          <select id="g-rol"><option value="gebruiker">gebruiker</option><option value="beheerder">beheerder</option></select>
+        </div>
+        <div>
+          <label for="g-wachtwoord">Wachtwoord</label>
+          <input id="g-wachtwoord" type="password" required minlength="12" autocomplete="new-password">
+        </div>
+        <div><button class="knop" type="submit">Toevoegen</button></div>
+      </div>
+    </form>
+    <div id="g-uitkomst"></div>
+    <div class="tabel-wrap"><table>
+      <thead><tr><th>naam</th><th>rol</th><th>aangemaakt</th><th>laatst ingelogd</th><th></th></tr></thead>
+      <tbody id="gebruikers"></tbody>
+    </table></div>
+  </section>
+
+  <!-- Eigen wachtwoord -->
+  <section class="glas" data-titel="account" id="paneel-account" hidden>
+    <h2>Mijn wachtwoord</h2>
+    <form id="form-wachtwoord">
+      <input type="text" autocomplete="username" id="w-naam" hidden>
+      <div class="rij">
+        <div>
+          <label for="w-huidig">Huidig wachtwoord</label>
+          <input id="w-huidig" type="password" required autocomplete="current-password">
+        </div>
+        <div>
+          <label for="w-nieuw">Nieuw wachtwoord</label>
+          <input id="w-nieuw" type="password" required minlength="12" autocomplete="new-password">
+        </div>
+        <div><button class="knop" type="submit">Wijzigen</button></div>
+      </div>
+    </form>
+    <div id="w-uitkomst"></div>
+  </section>
+
+  <!-- Logboek -->
+  <section class="glas" data-titel="logboek" id="paneel-logboek" hidden>
+    <h2>Logboek</h2>
+    <p class="klein">Inloggen, mislukte pogingen en wijzigingen (laatste 200).</p>
+    <div class="tabel-wrap"><table>
+      <thead><tr><th>tijd</th><th>wie</th><th>ip</th><th>actie</th><th>details</th></tr></thead>
+      <tbody id="logboek"></tbody>
+    </table></div>
+  </section>
+</main>
+</body>
+</html>

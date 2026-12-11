@@ -31,11 +31,15 @@ jobs:
           eigenaar="${GITHUB_REPOSITORY_OWNER,,}"
           naam=$([ "${{ matrix.target }}" = api ] && echo postcodeapi || echo postcodelader)
           echo "image=ghcr.io/$eigenaar/$naam" >> "$GITHUB_OUTPUT"
+          echo "gebouwd=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           target: ${{ matrix.target }}
           push: true
+          build-args: |
+            VERSIE=${{ github.sha }}
+            GEBOUWD=${{ steps.naam.outputs.gebouwd }}
           tags: |
             ${{ steps.naam.outputs.image }}:latest
             ${{ steps.naam.outputs.image }}:${{ github.sha }}
