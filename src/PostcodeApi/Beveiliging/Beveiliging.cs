@@ -11,6 +11,9 @@ namespace PostcodeApi;
 /// </summary>
 public static class Beveiliging
 {
+    /// <summary>De API-sleutel van deze aanvraag (in HttpContext.Items), als er met een sleutel is aangeroepen.</summary>
+    public const string SleutelItem = "api-sleutel";
+
     public static TBuilder MetApiToegang<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.AddEndpointFilter(async (ctx, next) => await ControleerApiAsync(ctx.HttpContext) ?? await next(ctx));
 
@@ -48,6 +51,7 @@ public static class Beveiliging
                 return Api.Json(403, new Melding("API key not allowed from this address"));
             }
             if (!toegang.Binnen($"sleutel:{s.Id}", s.PerMinuut ?? toegang.Opties.SleutelPerMinuut)) return TeVeel(http);
+            http.Items[SleutelItem] = s;
             toegang.Tel(s.Id);
             return null;
         }

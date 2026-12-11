@@ -1,0 +1,93 @@
+{
+  "_uitleg": "Landen met een officiële, gratis en landelijk volledige adressenbron. Eigen versie: zet een aangepaste landen.json in de map /config (POSTCODEAPI_CONFIG). 'lezer' kiest de code die het bestand leest; 'postcode' het formaat (4, 5, nl, pl); in een url wordt {peildatum:yyyyMMdd} de laatste dag van de vorige maand (of die ervoor); 'zoek' + 'eindigtOp' zoekt de nieuwste resource in een data.public.lu/udata-dataset.",
+  "landen": [
+    {
+      "code": "nl",
+      "namen": { "nl": "Nederland", "en": "Netherlands", "de": "Niederlande", "fr": "Pays-Bas" },
+      "bron": "BAG – Kadaster via PDOK (bag-light.gpkg)",
+      "bronUrl": "https://www.pdok.nl/introductie/-/article/basisregistratie-adressen-en-gebouwen-ba-1",
+      "licentie": "CC0 1.0",
+      "lezer": "nl-bag",
+      "postcode": "nl",
+      "bestanden": [ { "url": "https://service.pdok.nl/kadaster/bag/atom/downloads/bag-light.gpkg", "naam": "bag-light.gpkg" } ],
+      "downloadGrootte": 7800000000, "databaseGrootte": 3200000000, "minAantal": 9000000,
+      "voorbeeld": "2513AA 1"
+    },
+    {
+      "code": "be",
+      "namen": { "nl": "België", "en": "Belgium", "de": "Belgien", "fr": "Belgique" },
+      "bron": "BeST-Address – FOD BOSA (OpenAddress, per gewest)",
+      "bronUrl": "https://opendata.bosa.be/",
+      "licentie": "CC0 1.0",
+      "lezer": "be-openaddress",
+      "postcode": "4", "postcodeVoorvoegsel": "B",
+      "bestanden": [
+        { "url": "https://opendata.bosa.be/download/best/openaddress-bevlg.zip", "naam": "openaddress-bevlg.zip" },
+        { "url": "https://opendata.bosa.be/download/best/openaddress-bebru.zip", "naam": "openaddress-bebru.zip" },
+        { "url": "https://opendata.bosa.be/download/best/openaddress-bewal.zip", "naam": "openaddress-bewal.zip" }
+      ],
+      "downloadGrootte": 231000000, "databaseGrootte": 1600000000, "minAantal": 4000000,
+      "voorbeeld": "1000 Grasmarkt 1"
+    },
+    {
+      "code": "fr",
+      "namen": { "nl": "Frankrijk", "en": "France", "de": "Frankreich", "fr": "France" },
+      "bron": "Base Adresse Nationale (BAN) – adresse.data.gouv.fr",
+      "bronUrl": "https://adresse.data.gouv.fr/donnees-nationales",
+      "licentie": "Licence Ouverte 2.0 (Etalab)",
+      "lezer": "fr-ban",
+      "postcode": "5", "postcodeVoorvoegsel": "F",
+      "bestanden": [ { "url": "https://adresse.data.gouv.fr/data/ban/adresses/latest/csv/adresses-france.csv.gz", "naam": "adresses-france.csv.gz" } ],
+      "downloadGrootte": 950000000, "databaseGrootte": 9000000000, "minAantal": 20000000,
+      "voorbeeld": "75001 Rue de Rivoli 1"
+    },
+    {
+      "code": "lu",
+      "namen": { "nl": "Luxemburg", "en": "Luxembourg", "de": "Luxemburg", "fr": "Luxembourg" },
+      "bron": "BD-Adresses – ACT via data.public.lu",
+      "bronUrl": "https://data.public.lu/fr/datasets/adresses-georeferencees-bd-adresses/",
+      "licentie": "CC0 1.0",
+      "lezer": "lu-bdadresses",
+      "postcode": "4", "postcodeVoorvoegsel": "L",
+      "bestanden": [ { "zoek": "https://data.public.lu/api/1/datasets/adresses-georeferencees-bd-adresses/", "eindigtOp": "/addresses.csv", "naam": "addresses.csv" } ],
+      "downloadGrootte": 28000000, "databaseGrootte": 70000000, "minAantal": 150000,
+      "voorbeeld": "2449 Boulevard Royal 1"
+    },
+    {
+      "code": "at",
+      "namen": { "nl": "Oostenrijk", "en": "Austria", "de": "Österreich", "fr": "Autriche" },
+      "bron": "Adressregister – BEV (Stichtagsdaten, relationale tabellen)",
+      "bronUrl": "https://www.bev.gv.at/Services/Downloads/Produktbezogene-Downloads/Unentgeltliche-Produkte/Adressregister.html",
+      "licentie": "CC BY 4.0 (© BEV)",
+      "lezer": "at-bev",
+      "postcode": "4", "postcodeVoorvoegsel": "A",
+      "bestanden": [ { "url": "https://data.bev.gv.at/download/Adressregister/Adresse_Relationale_Tabellen_Stichtagsdaten.zip", "naam": "adressregister.zip" } ],
+      "downloadGrootte": 119000000, "databaseGrootte": 1000000000, "minAantal": 2000000,
+      "voorbeeld": "1010 Stephansplatz 1"
+    },
+    {
+      "code": "cz",
+      "namen": { "nl": "Tsjechië", "en": "Czechia", "de": "Tschechien", "fr": "Tchéquie" },
+      "bron": "RÚIAN – ČÚZK (adresní místa, CSV)",
+      "bronUrl": "https://vdp.cuzk.gov.cz/",
+      "licentie": "CC BY 4.0 (© ČÚZK)",
+      "lezer": "cz-ruian",
+      "postcode": "5", "postcodeVoorvoegsel": "CZ",
+      "bestanden": [ { "url": "https://vdp.cuzk.gov.cz/vymenny_format/csv/{peildatum:yyyyMMdd}_OB_ADR_csv.zip", "naam": "ruian-adresy.zip" } ],
+      "downloadGrootte": 64000000, "databaseGrootte": 1200000000, "minAantal": 2500000,
+      "voorbeeld": "11000 Václavské náměstí 1"
+    },
+    {
+      "code": "pl",
+      "namen": { "nl": "Polen", "en": "Poland", "de": "Polen", "fr": "Pologne" },
+      "bron": "PRG – punkty adresowe, GUGiK (geoportal.gov.pl)",
+      "bronUrl": "https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/",
+      "licentie": "Open data (art. 40a Prawo geodezyjne i kartograficzne)",
+      "lezer": "pl-prg",
+      "postcode": "pl",
+      "bestanden": [ { "url": "https://opendata.geoportal.gov.pl/prg/adresy/PunktyAdresowe/POLSKA.zip", "naam": "prg-adresy.zip" } ],
+      "downloadGrootte": 564000000, "databaseGrootte": 2800000000, "minAantal": 7000000,
+      "voorbeeld": "00-001 Plac Defilad 1"
+    }
+  ]
+}

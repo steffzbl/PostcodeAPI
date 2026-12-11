@@ -141,7 +141,7 @@ public sealed class Toegang(IBeheerOpslag opslag, IMemoryCache cache, IOptions<B
 }
 
 /// <summary>Maakt bij de start de tabellen aan, toont zo nodig de instelcode en schrijft het sleutelgebruik weg.</summary>
-public sealed class BeheerStart(IBeheerOpslag opslag, Instelling instelling, Toegang toegang, ILogger<BeheerStart> log) : BackgroundService
+public sealed class BeheerStart(IBeheerOpslag opslag, IDatabaseBeheer databases, Instelling instelling, Toegang toegang, ILogger<BeheerStart> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -150,6 +150,7 @@ public sealed class BeheerStart(IBeheerOpslag opslag, Instelling instelling, Toe
             try
             {
                 await opslag.InitAsync(ct);
+                await databases.InitAsync(ct);
                 if (await opslag.AantalGebruikersAsync(ct) == 0)
                 {
                     instelling.Code = Geheimen.NieuweInstelcode();

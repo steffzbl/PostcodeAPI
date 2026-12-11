@@ -6,6 +6,12 @@
 <meta name="referrer" content="no-referrer">
 <title>Test: adres zoeken (PostcodeAPI)</title>
 <link rel="stylesheet" href="/stijl.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#070a10">
+<script src="/i18n.js" defer></script>
 <script src="/zoeken.js" defer></script>
 </head>
 <body>
@@ -17,7 +23,11 @@
   </nav>
   <p class="prompt"><b>$</b> curl /postcode/2513AA/1</p>
   <h1>Adres zoeken met de <span class="hl">PostcodeAPI</span></h1>
-  <p class="kop-tekst">BAG in Docker. Op postcode, of zonder postcode: plaats → straat → huisnummer. Alleen voor testen; er wordt niets opgeslagen.</p>
+  <p class="kop-tekst">Eigen adressendatabase in Docker. Op postcode, of zonder postcode: plaats → straat → huisnummer. Alleen voor testen; er wordt niets opgeslagen.</p>
+  <div class="landkeuze">
+    <label for="land">Land</label>
+    <select id="land"><option value="nl">Nederland</option></select>
+  </div>
   <p class="hint status" id="status">Stand opvragen…</p>
 </header>
 
@@ -27,7 +37,7 @@
     <div class="combo">
       <label for="alles">Adres</label>
       <input id="alles" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="alles-lijst" autocomplete="off"
-             placeholder="Bijv. binnenhof 1 den haag, 2513aa 1 of hoofdstraat 12 bergum">
+             placeholder="Bijv. binnenhof 1 den haag, 2513aa 1 of hoofdstraat 12 bergum" data-voorbeeld="1">
       <ul id="alles-lijst" class="lijst" role="listbox" hidden></ul>
       <div class="hint" id="alles-hint">Typ straat, huisnummer en plaats in willekeurige volgorde, of een postcode met huisnummer.</div>
     </div>
@@ -71,11 +81,11 @@
       <div class="rij">
         <div>
           <label for="p-postcode">Postcode</label>
-          <input id="p-postcode" placeholder="2513AA" maxlength="7" autocomplete="postal-code">
+          <input id="p-postcode" placeholder="2513AA" maxlength="10" autocomplete="postal-code">
         </div>
         <div>
           <label for="p-nummer">Huisnummer</label>
-          <input id="p-nummer" inputmode="numeric">
+          <input id="p-nummer" maxlength="10">
         </div>
         <div>
           <label for="p-toevoeging">Toevoeging</label>
@@ -99,5 +109,9 @@
     <div class="log" id="log"></div>
   </section>
 </main>
+<footer class="voet">
+  <span>PostcodeAPI</span> · <span>Broncode en documentatie op</span>
+  <a href="https://github.com/steffzbl/PostcodeAPI" target="_blank" rel="noopener noreferrer">GitHub</a>
+</footer>
 </body>
 </html>

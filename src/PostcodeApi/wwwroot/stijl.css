@@ -180,3 +180,26 @@ td.acties .knop + .knop { margin-left: 6px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (max-width: 600px) { body::after { display: none; } }
+
+/* ---------- Databases, schijfruimte, planning ---------- */
+.landkeuze { margin-top: 12px; max-width: 260px; }
+.schijf .balk { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; display: flex; margin: 8px 0 12px; }
+.schijf .balk span { display: block; height: 100%; }
+.schijf .db { background: var(--groen); }
+.schijf .dl { background: var(--blauw); }
+.schijf .anders { background: var(--muted); opacity: 0.5; }
+.schijf dl { display: grid; grid-template-columns: max-content max-content; gap: 2px 18px; margin: 0; font: 0.85rem/1.5 var(--mono); }
+.schijf dt { color: var(--muted); }
+.schijf dd { margin: 0; text-align: right; }
+.schijf dd.kop { color: var(--amber); }
+.schijf .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 12px; vertical-align: -1px; }
+.voortgang { font: 0.78rem/1.4 var(--mono); color: var(--muted); max-width: 260px; overflow-wrap: anywhere; }
+dialog.glas { color: var(--contrast); max-width: 640px; width: calc(100% - 32px); padding: 46px 22px 22px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(3px); }
+dialog .rij > div { min-width: 120px; }
+.label.let-op { color: var(--amber); border-color: rgba(255, 181, 71, 0.4); }
+
+/* ---------- Voet ---------- */
+.voet { max-width: 1100px; margin: 8px auto 28px; padding: 0 16px; text-align: center; font: 0.78rem/1.5 var(--mono); color: var(--muted); }
+.voet a { color: var(--muted); }
+.voet a:hover { color: var(--groen); text-shadow: var(--gloed); }

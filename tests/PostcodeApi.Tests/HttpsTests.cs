@@ -15,6 +15,8 @@ public sealed class HttpsTests : IAsyncLifetime
     private WebApplication app = null!;
     private HttpClient client = null!;
     private readonly NepBeheerOpslag beheer = new();
+    private readonly NepDatabaseBeheer databases = new();
+    private readonly NepLandAdresBron landen = new();
 
     public async Task InitializeAsync()
     {
@@ -28,6 +30,8 @@ public sealed class HttpsTests : IAsyncLifetime
         {
             s.AddSingleton<IAdresBron>(new NepOpslag());
             s.AddSingleton<IBeheerOpslag>(beheer);
+            s.AddSingleton<IDatabaseBeheer>(databases);
+            s.AddSingleton<ILandAdresBron>(landen);
         });
         await app.StartAsync();
         var basis = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First());

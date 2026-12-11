@@ -27,6 +27,10 @@ public static class PostcodeApp
             .Build());
         s.AddSingleton<IAdresBron, PgAdresBron>();
         s.AddSingleton<IBeheerOpslag, PgBeheerOpslag>();
+        s.AddSingleton<ILandAdresBron, PgLandAdresBron>();
+        s.AddSingleton<IDatabaseBeheer, PgDatabaseBeheer>();
+        s.AddSingleton<LandService>();
+        s.AddSingleton<Taal>();
         s.AddSingleton<AdresService>();
         s.AddSingleton<ZoekService>();
         s.AddSingleton<Toegang>();
@@ -60,6 +64,7 @@ public static class PostcodeApp
         app.UseBeveiligingsHeaders();
         app.UseDefaultFiles();
         app.UseStaticFiles();
+        app.MapTalen();
         app.MapBeheer();
 
         // Alleen met API-sleutel of als ingelogde gebruiker van de testpagina.
@@ -90,6 +95,9 @@ public static class PostcodeApp
 
         api.MapGet("/status", (AdresService service, ILogger<Program> log, CancellationToken ct) =>
             Api.Uitvoeren(log, async () => Api.Json(200, await service.StatusAsync(ct))));
+
+        api.MapLanden();
+        api.MapApiDatabases();
 
         return app;
     }

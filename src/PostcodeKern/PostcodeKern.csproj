@@ -7,4 +7,9 @@
     <RootNamespace>PostcodeKern</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Standaardlijst van landen en bronnen; overschrijfbaar met een eigen landen.json in /config -->
+    <Content Include="config\landen.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using PostcodeKern;
 using PostcodeLader;
 
 namespace PostcodeApi.Tests;
@@ -18,6 +19,8 @@ public sealed class BeveiligingTests : EindTotEindBasis, IAsyncLifetime
     private Uri basis = null!;
     private string gpkg = null!;
     private readonly NepBeheerOpslag beheer = new();
+    private readonly NepDatabaseBeheer databases = new();
+    private readonly NepLandAdresBron landen = new();
 
     public async Task InitializeAsync()
     {
@@ -35,6 +38,8 @@ public sealed class BeveiligingTests : EindTotEindBasis, IAsyncLifetime
         {
             s.AddSingleton<IAdresBron>(bron);
             s.AddSingleton<IBeheerOpslag>(beheer);
+            s.AddSingleton<IDatabaseBeheer>(databases);
+            s.AddSingleton<ILandAdresBron>(landen);
         });
         await app.StartAsync();
         basis = new Uri(app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First());
@@ -188,5 +193,103 @@ public sealed class BeveiligingTests : EindTotEindBasis, IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await stefan.SendAsync(Beheer(HttpMethod.Delete, "/gebruikers/1"))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/uitloggen"))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stefan.GetAsync("/postcode/2513AA/1")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Landen_databases_api_optie_en_taal()
+    {
+        landen.Voeg("be",
+            new LandAdres { Postcode = "1000", Straat = "Wetstraat", StraatAlt = "Rue de la Loi", Huisnummer = 16, NummerTekst = "16",
+                            Plaats = "Brussel", PlaatsAlt = "Bruxelles", Gemeente = "Brussel", Regio = "Brussel", Lat = 50.846, Lon = 4.367 },
+            new LandAdres { Postcode = "1000", Straat = "Wetstraat", StraatAlt = "Rue de la Loi", Huisnummer = 16, Toevoeging = "bus 2", NummerTekst = "16 bus 2",
+                            Plaats = "Brussel", PlaatsAlt = "Bruxelles", Gemeente = "Brussel", Regio = "Brussel" });
+
+        // ---- Beheerder en een sessie
+        var code = await Instelcode();
+        using var stefan = Client();
+        Assert.Equal(HttpStatusCode.OK, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/instellen",
+            new { code, naam = "stefan", wachtwoord = "lang genoeg wachtwoord" }))).StatusCode);
+        var r0 = await stefan.SendAsync(Beheer(HttpMethod.Post, "/sleutels", new { naam = "koppeling" }));
+        var sleutel = (await Json(r0)).GetProperty("sleutel").GetString()!;
+        using var anoniem = Client();
+        HttpRequestMessage MetSleutel(HttpMethod m, string pad, object? body = null)
+        {
+            var r = new HttpRequestMessage(m, pad);
+            r.Headers.Add("X-Api-Key", sleutel);
+            if (body is not null) r.Content = JsonContent.Create(body);
+            return r;
+        }
+
+        // ---- Landen: lijst, opzoeken (ook in de tweede taal), suggest, onbekend of niet geladen
+        var lijst = await Json(await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/countries?lang=en")));
+        var be = lijst.EnumerateArray().Single(l => l.GetProperty("code").GetString() == "be");
+        Assert.True(be.GetProperty("loaded").GetBoolean());
+        Assert.Equal("Belgium", be.GetProperty("name").GetString());
+        Assert.False(lijst.EnumerateArray().Single(l => l.GetProperty("code").GetString() == "fr").GetProperty("loaded").GetBoolean());
+
+        var res = await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/be/postcode/1000/16"));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var adres = await Json(res);
+        Assert.Equal("Wetstraat", adres.GetProperty("street").GetString());
+        Assert.Equal("", adres.GetProperty("houseNumberAddition").GetString());                    // het adres zonder bus bestaat
+        Assert.Equal(2, adres.GetProperty("houseNumberAdditions").GetArrayLength());
+        adres = await Json(await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/BE/postcode/1000/16/bus%202")));
+        Assert.Equal("16 bus 2", adres.GetProperty("houseNumberText").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/be/postcode/1000/99"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/be/postcode/10/16"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/fr/postcode/75001/1"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/xx/postcode/1000/1"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anoniem.GetAsync("/be/postcode/1000/16")).StatusCode);
+
+        var sug = await Json(await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/be/suggest?q=rue%20de%20la%20loi%2016%20bruxelles")));
+        Assert.Contains(sug.EnumerateArray(), s => s.GetProperty("type").GetString() == "address" && s.GetProperty("postcode").GetString() == "1000");
+        var plaatsen = await Json(await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/be/places?q=bruxel")));
+        Assert.Equal("Brussel", plaatsen[0].GetProperty("city").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/nl/postcode/2513AA/1"))).StatusCode);
+
+        // ---- Databases via de API: standaard uit (404), dan lezen, dan bijwerken (alleen met sleutel)
+        Assert.Equal(HttpStatusCode.NotFound, (await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/databases"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/instellingen", new { apiDatabases = "alles" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/instellingen", new { apiDatabases = "lezen" }))).StatusCode);
+        var dbs = await Json(await anoniem.SendAsync(MetSleutel(HttpMethod.Get, "/databases")));
+        Assert.Contains(dbs.EnumerateArray(), d => d.GetProperty("country").GetString() == "nl");
+        Assert.Equal(HttpStatusCode.Forbidden, (await anoniem.SendAsync(MetSleutel(HttpMethod.Post, "/databases/nl/update", new { force = false }))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/instellingen", new { apiDatabases = "bijwerken" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await stefan.PostAsJsonAsync("/databases/nl/update", new { force = false })).StatusCode);   // sessie: nee
+        res = await anoniem.SendAsync(MetSleutel(HttpMethod.Post, "/databases/nl/update", new { force = false }));
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+        var taakId = (await Json(res)).GetProperty("taskId").GetInt64();
+        Assert.Equal(HttpStatusCode.Conflict, (await anoniem.SendAsync(MetSleutel(HttpMethod.Post, "/databases/nl/update"))).StatusCode);
+        var taak = await Json(await anoniem.SendAsync(MetSleutel(HttpMethod.Get, $"/databases/tasks/{taakId}")));
+        Assert.Equal("wacht", taak.GetProperty("status").GetString());
+        Assert.Equal("api: koppeling", taak.GetProperty("requestedBy").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await anoniem.SendAsync(MetSleutel(HttpMethod.Post, "/databases/xx/update"))).StatusCode);
+
+        // ---- Beheer: overzicht, taak stoppen, planning
+        var overzicht = await Json(await stefan.GetAsync("/beheer/api/databases"));
+        Assert.Equal("bijwerken", overzicht.GetProperty("instellingen").GetProperty("apiDatabases").GetString());
+        var nl = overzicht.GetProperty("databases").EnumerateArray().Single(d => d.GetProperty("code").GetString() == "nl");
+        Assert.Equal("wacht", nl.GetProperty("taak").GetProperty("status").GetString());
+        Assert.False(overzicht.GetProperty("schijf").GetProperty("dienstActief").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await stefan.SendAsync(Beheer(HttpMethod.Post, $"/taken/{taakId}/annuleren"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stefan.SendAsync(Beheer(HttpMethod.Post, $"/taken/{taakId}/annuleren"))).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/databases/be/planning",
+            new { frequentie = "maand", dag = 31, uur = 3 }))).StatusCode);
+        res = await stefan.SendAsync(Beheer(HttpMethod.Post, "/databases/be/planning", new { frequentie = "kwartaal", dag = 2, uur = 4 }));
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var volgende = (await Json(res)).GetProperty("volgende").GetDateTimeOffset();
+        Assert.Contains(TimeZoneInfo.ConvertTime(volgende, Planning.Zone()).Month, new[] { 1, 4, 7, 10 });
+        Assert.Contains(beheer.Log, l => l.Actie == "planning gewijzigd");
+
+        // ---- Taal: standaard nl, na het instellen en
+        Assert.Equal("nl", (await Json(await anoniem.GetAsync("/taal"))).GetProperty("taal").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/instellingen", new { taal = "xx" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await stefan.SendAsync(Beheer(HttpMethod.Post, "/instellingen", new { taal = "en" }))).StatusCode);
+        Assert.Equal("en", (await Json(await anoniem.GetAsync("/taal"))).GetProperty("taal").GetString());
+        var en = await Json(await anoniem.GetAsync("/talen/en.json"));
+        Assert.Equal("Log in", en.GetProperty("Inloggen").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await anoniem.GetAsync("/talen/xx.json")).StatusCode);
     }
 }

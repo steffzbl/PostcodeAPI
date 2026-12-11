@@ -7,6 +7,12 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Beheer – PostcodeAPI</title>
 <link rel="stylesheet" href="/stijl.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#070a10">
+<script src="/i18n.js" defer></script>
 <script src="/beheer.js" defer></script>
 </head>
 <body>
@@ -18,7 +24,7 @@
   </nav>
   <p class="prompt"><b>$</b> sudo postcodeapi beheer</p>
   <h1>Beheer van de <span class="hl">PostcodeAPI</span></h1>
-  <p class="kop-tekst" id="kop-tekst">API-sleutels, gebruikers, logboek en updates.</p>
+  <p class="kop-tekst" id="kop-tekst">Databases, API-sleutels, gebruikers, logboek en updates.</p>
 </header>
 
 <main>
@@ -58,6 +64,93 @@
     <div class="updates" id="updates"><p class="hint">Nog niet gecontroleerd.</p></div>
     <p class="ruimte-boven"><button class="knop stil" type="button" id="updates-nu">Nu controleren</button>
       <span class="klein" id="updates-tijd"></span></p>
+  </section>
+
+  <!-- Databases per land -->
+  <section class="glas" data-titel="databases" id="paneel-databases" hidden>
+    <h2>Databases</h2>
+    <p class="klein">Adressen per land, uit gratis en volledige open bronnen. Laden, bijwerken en verwijderen doet de
+      lader-dienst op de achtergrond; de API blijft intussen werken en schakelt pas na controle over.</p>
+    <p class="klein" id="dienst"></p>
+    <div class="tabel-wrap"><table>
+      <thead><tr><th>land</th><th>geladen</th><th>bron</th><th>grootte</th><th>planning</th><th>taak</th><th></th></tr></thead>
+      <tbody id="databases"></tbody>
+    </table></div>
+    <div id="d-uitkomst"></div>
+    <p class="ruimte-boven"><button class="knop stil" type="button" id="d-controleer">Bronnen nu controleren</button></p>
+
+    <h3 class="ruimte-boven">Schijfruimte</h3>
+    <div class="schijf" id="schijf"><p class="hint">Nog geen gegevens van de lader-dienst.</p></div>
+
+    <details class="ruimte-boven" id="taak-details" hidden>
+      <summary id="taak-titel">Log van de taak</summary>
+      <pre id="taak-log">–</pre>
+    </details>
+  </section>
+
+  <!-- Planning bewerken (dialoog) -->
+  <dialog id="planning-dialoog" class="glas">
+    <form method="dialog" id="form-planning">
+      <h2 id="p-titel">Automatisch bijwerken</h2>
+      <div class="rij">
+        <div>
+          <label for="p-frequentie">Hoe vaak</label>
+          <select id="p-frequentie">
+            <option value="uit">uit</option><option value="week">wekelijks</option><option value="maand">maandelijks</option>
+            <option value="kwartaal">elk kwartaal</option><option value="jaar">jaarlijks</option>
+          </select>
+        </div>
+        <div id="p-dag-wrap">
+          <label for="p-dag">Dag</label>
+          <select id="p-dag"></select>
+        </div>
+        <div id="p-maand-wrap">
+          <label for="p-maand">Maand</label>
+          <select id="p-maand"></select>
+        </div>
+        <div id="p-uur-wrap">
+          <label for="p-uur">Tijd</label>
+          <select id="p-uur"></select>
+        </div>
+      </div>
+      <p class="klein ruimte-boven" id="p-uitleg"></p>
+      <div id="p-fout"></div>
+      <p class="ruimte-boven"><button class="knop" type="submit" value="opslaan">Opslaan</button>
+        <button class="knop stil" type="submit" value="annuleren" formnovalidate>Annuleren</button></p>
+    </form>
+  </dialog>
+
+  <!-- Instellingen -->
+  <section class="glas" data-titel="instellingen" id="paneel-instellingen" hidden>
+    <h2>Instellingen</h2>
+    <form id="form-instellingen">
+      <div class="rij">
+        <div>
+          <label for="s-taal">Taal van de pagina's</label>
+          <select id="s-taal"></select>
+        </div>
+        <div>
+          <label for="s-downloads">Downloads na laden</label>
+          <select id="s-downloads"><option value="ja">verwijderen (scheelt ruimte)</option><option value="nee">bewaren</option></select>
+        </div>
+        <div class="breed">
+          <label for="s-api">Databases via de API</label>
+          <select id="s-api">
+            <option value="uit">uit</option>
+            <option value="lezen">alleen datums en status opvragen</option>
+            <option value="bijwerken">status opvragen en bijwerken starten</option>
+          </select>
+        </div>
+        <div><button class="knop" type="submit">Opslaan</button></div>
+      </div>
+    </form>
+    <div id="s-uitkomst"></div>
+    <details class="ruimte-boven">
+      <summary>Databases via de API</summary>
+      <p class="klein">Met een API-sleutel kunnen andere systemen de datums van de databases opvragen en, als dat aan staat,
+        een update starten. Bijwerken kan alleen met een API-sleutel, niet met een sessie van de testpagina.</p>
+      <pre id="api-voorbeeld"></pre>
+    </details>
   </section>
 
   <!-- API-sleutels -->
@@ -157,5 +250,9 @@
     </table></div>
   </section>
 </main>
+<footer class="voet">
+  <span>PostcodeAPI</span> · <span>Broncode en documentatie op</span>
+  <a href="https://github.com/steffzbl/PostcodeAPI" target="_blank" rel="noopener noreferrer">GitHub</a>
+</footer>
 </body>
 </html>

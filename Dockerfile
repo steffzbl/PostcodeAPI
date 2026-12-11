@@ -22,6 +22,8 @@ ARG GEBOUWD=
 ENV POSTCODEAPI_VERSIE=$VERSIE POSTCODEAPI_GEBOUWD=$GEBOUWD
 # Poort instelbaar met ASPNETCORE_HTTP_PORTS
 ENV ASPNETCORE_HTTP_PORTS=8080
+# Tijdzone voor de planning op de beheerpagina; te wijzigen met TZ in de compose
+ENV TZ=Europe/Amsterdam
 EXPOSE 8080
 USER app
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["dotnet", "PostcodeApi.dll", "--healthcheck"]
@@ -30,7 +32,10 @@ ENTRYPOINT ["dotnet", "PostcodeApi.dll"]
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS lader
 WORKDIR /app
 COPY --from=build /out/lader .
-ENV BAG_MAP=/data
+ARG VERSIE=onbekend
+# Tijdzone voor de planning (wekelijks, maandelijks, … om een vast uur); te wijzigen met TZ in de compose
+ENV BAG_MAP=/data TZ=Europe/Amsterdam POSTCODEAPI_VERSIE=$VERSIE
 VOLUME /data
 ENTRYPOINT ["dotnet", "PostcodeLader.dll"]
-CMD ["status"]
+# Standaard de lader-dienst: voert de taken van de beheerpagina en de planning uit. Los: status, bijwerken, test, lees …
+CMD ["dienst"]

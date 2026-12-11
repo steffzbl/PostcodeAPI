@@ -1,6 +1,7 @@
-# PostcodeAPI: database + API (met testpagina). De lader start alleen op verzoek:
-#   docker compose run --rm lader test         klein laden (test-GeoPackage, ± 230 adressen)
-#   docker compose run --rm lader bijwerken    vol laden: download bag-light.gpkg (± 7,8 GB) als er een nieuwe stand is
+# PostcodeAPI: database, API (met testpagina en beheerpagina) en de lader-dienst.
+#   docker compose up -d                       alles starten; laad daarna landen op /beheer (Databases)
+#   docker compose run --rm lader test         klein laden zonder beheerpagina (test-GeoPackage, ± 230 adressen)
+#   docker compose run --rm lader bijwerken    Nederland vol laden vanaf de opdrachtregel (± 7,8 GB download)
 #
 # Werkt zonder kloon van de repo: de images komen van GHCR. Lukt ophalen niet, dan bouwt compose ze rechtstreeks
 # uit GitHub. Zelf bouwen uit een lokale kloon: zie docker-compose.dev.yml. Meer in README.md.
@@ -39,6 +40,10 @@ services:
       ConnectionStrings__Postgres: Host=db;Database=postcode;Username=postcode;Password=${POSTGRES_PASSWORD:-postcode}
       Opslag__CacheMinuten: "60"
       Opslag__MetaSeconden: "30"
+      Taal: ${TAAL:-nl}                          # taal van de pagina's: nl of en (of een eigen taal in ./config/talen)
+      TZ: ${TZ:-Europe/Amsterdam}
+    volumes:
+      - ./config:/config:ro                      # optioneel: eigen landen.json en talen/*.json (mag ontbreken)
     ports:
       - "${API_POORT:-8080}:8080"
 
@@ -47,15 +52,18 @@ services:
     build:
       context: https://github.com/steffzbl/PostcodeAPI.git#main
       target: lader
-    profiles: ["lader"]        # niet bij 'docker compose up'; wel met 'docker compose run --rm lader …'
+    command: ["dienst"]                          # voert de taken van /beheer en de planning uit
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
       ConnectionStrings__Postgres: Host=db;Database=postcode;Username=postcode;Password=${POSTGRES_PASSWORD:-postcode};Command Timeout=0
       BAG_MAP: /data
+      TZ: ${TZ:-Europe/Amsterdam}
     volumes:
       - bagdata:/data
+      - ./config:/config:ro
 
 volumes:
   pgdata:

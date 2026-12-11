@@ -11,6 +11,11 @@
 //   test [--gpkg <pad>] [--offline] [--forceer]
 //       Maakt een klein test-GeoPackage (± 300 adressen) en laadt dat: de hele route zonder 7,8 GB.
 //   maak-testgpkg [--gpkg <pad>]    tel [--gpkg <pad>] [--provincie <naam>]    status    terugdraaien
+//   dienst
+//       Vaste dienst voor de beheerpagina: laadt, werkt bij en verwijdert landen (taken in public.taken), voert de
+//       planning uit, controleert elke 6 uur de bronnen en meldt de schijfruimte. Landen en bronnen: config/landen.json.
+//   lees <land> <bestand> [<bestand> …]
+//       Leest gedownloade bronbestanden van een land zonder database (controle van de lezer).
 //
 // Database: omgevingsvariabele ConnectionStrings__Postgres (of --db). Map voor downloads: BAG_MAP (standaard /data).
 // --offline: gemeenten/provincies uit de ingebouwde testlijst in plaats van de PDOK Locatieserver (alleen voor test).
@@ -110,6 +115,33 @@ try
             if (File.Exists(lokaal)) Log($"Lokaal bestand: {lokaal} ({new FileInfo(lokaal).Length / 1e9:F1} GB, stand {Downloader.LokaleBronDatum(lokaal) ?? "onbekend"}).");
             return 0;
         }
+        case "dienst":
+        {
+            // Vaste dienst: taken van de beheerpagina, planning, controle van de bronnen en schijfruimte
+            var verbinding = opties.GetValueOrDefault("db") ?? Environment.GetEnvironmentVariable("ConnectionStrings__Postgres")
+                ?? throw new ArgumentException("Geen database: zet ConnectionStrings__Postgres of geef --db.");
+            await using var db = new NpgsqlDataSourceBuilder(ZonderKerberos(verbinding)).Build();
+            AppDomain.CurrentDomain.ProcessExit += (_, _) => stop.Cancel();
+            await new Dienst(db, map, Log).DraaiAsync(stop.Token);
+            return 0;
+        }
+        case "lees":
+        {
+            // Controle van een lezer op gedownloade bestanden, zonder database: lees <land> <bestand> [<bestand> …]
+            var land = PostcodeKern.Landen.Zoek(args.ElementAtOrDefault(1)) ?? throw new ArgumentException("Gebruik: lees <land> <bestand> [<bestand> …]");
+            var bron = PostcodeLader.Internationaal.Bronnen.Voor(land) ?? throw new ArgumentException($"Geen lezer voor {land.Code}.");
+            var klok = Stopwatch.StartNew();
+            long n = 0;
+            var regio = new Dictionary<string, long>();
+            foreach (var a in bron.Lees(args.Skip(2).Where(x => !x.StartsWith("--")).ToList(), Log))
+            {
+                if (n++ < 5 || n % 1_000_000 == 0) Log($"{n:N0}: {a}");
+                regio[a.Regio ?? "-"] = regio.GetValueOrDefault(a.Regio ?? "-") + 1;
+            }
+            Log($"{land.Code}: {n:N0} adressen in {klok.Elapsed.TotalMinutes:F1} min. Per regio: " +
+                string.Join(", ", regio.OrderByDescending(x => x.Value).Take(20).Select(x => $"{x.Key} {x.Value:N0}")));
+            return 0;
+        }
         case "terugdraaien":
         {
             await new Lader(await Opslag(), Log).TerugdraaienAsync(stop.Token);
@@ -117,7 +149,7 @@ try
             return 0;
         }
         default:
-            Console.Error.WriteLine("Gebruik: PostcodeLader bijwerken|download|laad|test|maak-testgpkg|tel|status|terugdraaien [opties] (zie README)");
+            Console.Error.WriteLine("Gebruik: PostcodeLader bijwerken|download|laad|test|maak-testgpkg|tel|status|terugdraaien|dienst|lees [opties] (zie README)");
             return 2;
     }
 }

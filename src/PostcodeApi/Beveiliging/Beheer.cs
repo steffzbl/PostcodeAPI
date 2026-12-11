@@ -40,7 +40,7 @@ public static class Beheer
 
         // ---- Zonder inloggen
 
-        g.MapGet("/start", async (HttpContext http, Toegang toegang, IBeheerOpslag opslag, CancellationToken ct) =>
+        g.MapGet("/start", async (HttpContext http, Toegang toegang, IBeheerOpslag opslag, Taal taal, CancellationToken ct) =>
         {
             var ik = await toegang.GebruikerAsync(http);
             return Results.Ok(new
@@ -49,6 +49,7 @@ public static class Beheer
                 naam = ik?.Naam,
                 rol = ik?.Rol,
                 instellen = ik is null && await opslag.AantalGebruikersAsync(ct) == 0,
+                taal = await taal.ActiefAsync(ct),
             });
         });
 
@@ -223,6 +224,8 @@ public static class Beheer
             if (!toegang.Binnen("updates-nu", 6)) return Beveiliging.TeVeel(http);
             return Results.Ok(new { status = await controle.ControleerAsync(ct), versie = UpdateControle.Versie });
         });
+
+        b.MapDatabases();
     }
 
     private static async Task StartSessie(HttpContext http, Toegang toegang, IBeheerOpslag opslag, int gebruikerId, string naam, CancellationToken ct)
